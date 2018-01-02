@@ -276,7 +276,7 @@ In this section we'll cover the functions and files that you need to define for 
 
 
 <h3>Server Side Definitions</h3>
-There are seven server side functions that you have to define to distribute and recollect computations. To use distribuPy you create a server object that inherits the DistributedTaskManager class. The seven functions that you need to define are methods for this class. Here I show the functions as shown in the distribuPy source code to discuss what each function's purpose is.
+There are seven server side functions that you have to define to distribute and recollect computations. To use distribuPy you create a server object that inherits the DistributedTaskManager class. The seven functions that you need to define are methods for this class. Here are those functions as shown in the distribuPy source code to discuss what each function's purpose is.
 
 
 DistribuPy models all distributed computation as a "simulation" that is composed of several "repetitions". Naturally the first thing we should define then is what those mean. The simulation is the end goal of your entire computation, while repetitions are simply iterative steps taken towards that end. To define when these end simply return a bool corresponding to the name of the function.
@@ -321,7 +321,7 @@ When the server has received a response from a client the server will run the re
         raise NotImplementedError
 ```
 
-Finally we need to define what happens to the job responses that have been placed in the jobBuffer. This is generally where the actually integration of responses into a coherent form happens.
+Finally we need to define what happens to the job responses that have been placed in the jobBuffer. This is generally where the actual integration of responses into a coherent form happens.
 ```python
     # User overwrites this function to define what it means to record a job,
     # these jobs are being pulled out of the jobBuffer which is populated by
