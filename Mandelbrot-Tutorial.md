@@ -3,7 +3,7 @@
 # Sections
 1. [Overview of building a distribuPy project](#Overview)
 2. [Building the project without distribuPy](#Building_without_distribuPy)
-3. [Transitioning to multithreading](#Transitioning_to_multithreading)
+3. [Transitioning to multi-processing](#Transitioning_to_multi-processing)
 4. [Understanding distribuPy](#Understanding_distribuPy)
 5. [Building the project with distribuPy](#Building_with_distribuPy)
 6. [Review](#Review)
@@ -14,7 +14,7 @@
 
 In this tutorial we will walk through the process of creating a distribuPy project. The example project we will be building will be a program to generate [mandelbrot](https://en.wikipedia.org/wiki/Mandelbrot_set) images. I've chosen this for our example because the task is extremely parallelizable, since each pixel in the image is independently calculated. Also it gives a visually interesting outcome to show =P.
 
-First we will write the code using only one thread and without the distribuPy networking. Then we will transition this code to being multi-threaded. This helps us define how we want the work to be divided. Then we will analyse our code and understand where each part belongs in the distribuPy framework. Finally we will put our code in the distribuPy framework and see the final product.
+First we will write the code using only one process and without the distribuPy networking. Then we will transition this code to use multi-processing. This helps us define how we want the work to be divided. Then we will analyze our code and understand where each part belongs in the distribuPy framework. Finally we will put our code in the distribuPy framework and see the final product.
 
 You can find all of the code from this tutorial [here](https://github.com/houstonlucas/distribuPy/tree/master/Examples/Mandelbrot). 
 
@@ -130,7 +130,7 @@ This function zooms into the next spot of the image to be generated.
         self.window = Window((self.x,self.y), (self.w, self.h))
 ```
 
-This functions writes out an info file so that the viewer program can reconstruct the images into a zoomable form.
+This functions writes out an info file so that the viewer program can reconstruct the images into a zoom-able form.
 ```python
     #Writes out a json file for the viewer program.
     def writeInfoFile(self,):
@@ -191,11 +191,11 @@ real    14m20.008s
 user    14m19.272s
 sys      0m0.104s
 ```
-Let' see how much speed-up we can gain from threading it in the next section.
+Let' see how much speed-up we can gain from parallelizing it in the next section.
 
-<div id="Transitioning_to_multithreading"></div>
-<h2>Transitioning to multithreading</h2>
-In this section we will transition the code from the previous section to use multi-threading. For the sake of brevity we will only going to cover the functions that are changed between versions. A brief overview is that we divide the image into tiles, we then create one process per tile that calculates that portion of the image. We then take all of the answers from the different processes and place them in the image.
+<div id="Transitioning_to_multi-processing"></div>
+<h2>Transitioning to multi-processing</h2>
+In this section we will transition the code from the previous section to use multi-processing. For the sake of brevity we will only going to cover the functions that are changed between versions. A brief overview is that we divide the image into tiles, we then create one process per tile that calculates that portion of the image. We then take all of the answers from the different processes and place them in the image.
 
 
 First we import the necessary parts of the multiprocessing module so that we can create new processes and use the Array class to share data between them.
@@ -227,7 +227,7 @@ Next we re-purpose the generateImage function to create the processes and assign
                 processes[-1].start()
             if lastItem:
                 break
-        # Have this thread take the last tile.
+        # Have this process take the last tile.
         self.generatePartialImage( (x,y), array )
         
         # Wait for all processes to finish.
@@ -279,7 +279,7 @@ In this section we'll cover the functions and files that you need to define for 
 There are seven server side functions that you have to define to distribute and recollect computations. To use distribuPy you create a server object that inherits the DistributedTaskManager class. The seven functions that you need to define are methods for this class. Here I show the functions as shown in the distribuPy source code to discuss what each function's purpose is.
 
 
-DistribuPy models all distributed computation as a "simulation" that is composed of several "repetitions". Naturally the first thing we should define then is what those mean. The simulation is the end goal of your entire computation, while repetitions are simply itterative steps taken towards that end. To define when these end simply return a bool corresponding to the name of the function.
+DistribuPy models all distributed computation as a "simulation" that is composed of several "repetitions". Naturally the first thing we should define then is what those mean. The simulation is the end goal of your entire computation, while repetitions are simply iterative steps taken towards that end. To define when these end simply return a bool corresponding to the name of the function.
 ```python
     # User defines when a repetition is finished.
     def isRepetitionFinished(self,):
@@ -307,12 +307,12 @@ When distribuPy has seen that you've determined a repetition is finished by the 
         raise NotImplementedError
 
     # User defines how to prepare for the next repetition.
-    # Note: This function is called at the begining of each repetition.
+    # Note: This function is called at the beginning of each repetition.
     def setNextRepetition(self):
         raise NotImplementedError
 ```
 
-When the server has recieved a response from a client the server will run the recordResponse function. This function is an oppurtunity to peek at the response and determine if it needs to be recorded or if it should be discarded. If the response should be recorded then you can append it to the jobBuffer using the responseLock.
+When the server has received a response from a client the server will run the recordResponse function. This function is an opportunity to peek at the response and determine if it needs to be recorded or if it should be discarded. If the response should be recorded then you can append it to the jobBuffer using the responseLock.
 ```python
     # User defines how to record a response that comes back from a client.
     # this entails putting something into the jobBuffer for the recordJob
@@ -332,9 +332,9 @@ Finally we need to define what happens to the job responses that have been place
 
 <h3>Client Side Definitions</h3>
 
-Now we will cover the code that needs to be defined for the client side. Since distribuPy has a [client](https://github.com/houstonlucas/distribuPy/blob/master/distribuPy/client.py) script that manages the connection and breaks the job into tasks we only need to define what a client does when they recieve tasks. This is done by creating a ClientCode.py. This file needs to have a slightly altered structure from a standard python file. Specifically the first line needs to be a python list containing the objects defined in the remainder of the file. The second line must contain only 
+Now we will cover the code that needs to be defined for the client side. Since distribuPy has a [client](https://github.com/houstonlucas/distribuPy/blob/master/distribuPy/client.py) script that manages the connection and breaks the job into tasks we only need to define what a client does when they receive tasks. This is done by creating a ClientCode.py file. This file needs to have a slightly altered structure from a standard python file. Specifically the first line needs to be a python list containing the objects defined in the remainder of the file. The second line must contain only 
 ```CLIENTDELIM```
- and nothing else. This is tedious and will probably be removed in later versions of distribuPy, but for now it is required. The remainder of the file contains the functions that are needed to perform the desired computation. One oddity of the way this file is defined is that these functions need to be treated as though they are part of a class even though they are not. This is because the client script interprets this code and attaches these functions to itself so they do become methods for that object. There must be one function named 'task' that takes a parameter that is a collection of tasks defined by the taskGenerator. The task function then performs the desired computation and returns the result.
+ and nothing else. This is tedious and will probably be removed in later versions of distribuPy, but for now it is required. The remainder of the file contains the functions that are needed to perform the desired computation. One oddity of the way this file is defined is that these functions need to be treated as though they are part of a class, meaning they should all take at least the argument self. This is because the client object interprets this code and attaches these functions to itself so they do become methods for that object. There must be one function named 'task' that takes a parameter that is a collection of tasks defined by the taskGenerator. The task function then performs the desired computation and returns the result.
 
 <div id="Building_with_distribuPy"></div>
 <h2>Building the project with distribuPy</h2>
